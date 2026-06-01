@@ -1,0 +1,34 @@
+appId: com.epos.app
+productName: Epos
+copyright: Copyright © 2026 Epos
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+# better-sqlite3 is a native module: keep it unpacked so the .node binary
+# loads correctly from inside the asar archive at runtime.
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+npmRebuild: true
+mac:
+  category: public.app-category.business
+  target:
+    - dmg
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  # Code-signing / notarisation intentionally not configured — see README.
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  target:
+    - AppImage
+  category: Office

@@ -1,0 +1,222 @@
+# Epos
+
+A cross-platform, **offline-first** Electronic Point of Sale (EPOS) desktop app.
+UK-first out of the box (GBP, VAT 20/5/0, `en-GB`, `Europe/London`) but every
+locale-, tax-, and currency-specific value is configurable at runtime — nothing
+is hard-coded.
+
+Built with **Electron + React + TypeScript + Vite**, with **SQLite**
+(`better-sqlite3`) for local data and **electron-builder** for installers.
+
+---
+
+## Features
+
+- **Inventory** — items, categories, barcodes, stock levels, **product image
+  upload** (stored on disk under `<userData>/item-images/`, served via a
+  sandboxed `epos-img://` protocol), plus **units of measure** (each/kg/g/
+  litre/ml), **cost price & margin**, **low-stock alerts**, manual **stock
+  adjustments** (receive/wastage/correction/stocktake) and a full
+  **stock-movement ledger** auto-logged on every sale and refund.
+- **Weighed goods & scale barcodes** — sell by weight, and scan in-store
+  variable-measure EAN-13 (`prefix 2`) labels that embed item + weight, or
+  item + price (see `src/shared/barcode.ts` for the layout convention).
+- **Dashboard** — today's takings, transactions, average basket, items sold,
+  top sellers, low-stock list, and till status.
+- **Cash drawer & shifts** — open a till with a float, record cash in/out
+  (paid-in/paid-out), and close with a counted-cash declaration + variance
+  (end-of-day reconciliation). Sales/refunds link to the open session.
+- **Refunds & held sales** — refund whole or partial quantities against a past
+  sale (restocks + records a negative sale), and park/resume multiple carts.
+- **Register** — cart with quantities, per-line and whole-cart discounts
+  (percentage or fixed), live tax calculation, and cash / card / split payments
+  with change due.
+- **Tax engine** — arbitrary named rates per region, **inclusive or exclusive**
+  modes, per-item rate assignment. UK VAT (20% / 5% / 0%) is seeded as an
+  example, not baked in. Fully unit-tested.
+- **Internationalisation** — currency via `Intl.NumberFormat`, dates/times via
+  `Intl.DateTimeFormat` with a configurable IANA timezone, and UI strings via
+  `i18next` (English bundled; add more languages as JSON).
+- **Receipts** — ESC/POS thermal printing with a configurable header, footer
+  (e.g. a VAT registration number), and width. Network (`host:port`), file, or
+  disabled.
+- **Customers + loyalty** — basic customer records with points earned per sale.
+- **Users + roles** — `admin` / `cashier` with PIN login (PINs hashed with
+  scrypt, never stored in plain text).
+- **Reporting** — end-of-day **Z-report** (totals, by payment method, by tax
+  rate) and **sales history** with date filters.
+- **Settings** — a single screen exposing all i18n / tax / currency / receipt /
+  printer configuration, persisted in SQLite.
+
+## Architecture
+
+```
+src/
+├── main/        Electron main process (trusted): SQLite, migrations,
+│                repositories (parameterised SQL only), services, ESC/POS, IPC.
+├── preload/     contextBridge — the only renderer↔main surface (window.api).
+├── shared/      Domain types, the pure tax engine, money + validation helpers,
+│                IPC channel names. Imported by both sides.
+└── renderer/    React UI: i18n, Intl formatters, contexts, and pages.
+```
+
+Security posture: `contextIsolation` on, `nodeIntegration` off, a strict CSP,
+and a narrow typed IPC bridge. All database access uses prepared statements with
+bound parameters — there is no string-built SQL anywhere.
+
+Money is stored and computed as **integer minor units** (e.g. pence) to avoid
+floating-point rounding errors; display formatting happens only at the edge via
+`Intl`.
+
+---
+
+## Prerequisites
+
+- **Node.js 20+** (developed against Node 24).
+- macOS, Windows, or Linux.
+- `better-sqlite3` is a native module. On `npm install` it is automatically
+  rebuilt against Electron's ABI via `electron-builder install-app-deps`
+  (a `postinstall` hook). A prebuilt binary is downloaded when available, so a
+  C/C++ toolchain is usually **not** required.
+
+## Setup
+
+```bash
+npm install      # installs deps and rebuilds better-sqlite3 for Electron
+npm run dev      # launch the app in development (hot reload)
+```
+
+On first launch the database is created under the OS app-data directory and
+seeded with UK VAT rates, sample items, and two demo users.
+
+### Default logins (CHANGE THESE)
+
+| User          | Role    | PIN  |
+| ------------- | ------- | ---- |
+| Administrator | admin   | 1234 |
+| Cashier       | cashier | 0000 |
+
+> ⚠️ These demo PINs exist only for first run. Change them (or delete the users)
+> in **Settings → Users** before any real use.
+
+The SQLite database lives at `<userData>/epos.sqlite`:
+
+- macOS: `~/Library/Application Support/Epos/epos.sqlite`
+- Windows: `%APPDATA%\Epos\epos.sqlite`
+- Linux: `~/.config/Epos/epos.sqlite`
+
+---
+
+## Region / localisation configuration
+
+Everything below is set in **Settings** and stored in SQLite — no code changes:
+
+- **Currency** — ISO 4217 code (e.g. `GBP`, `EUR`, `USD`). Drives
+  `Intl.NumberFormat`, including the correct number of decimal places.
+- **Locale** — BCP-47 (e.g. `en-GB`, `de-DE`). Drives number/date formatting.
+- **Timezone** — IANA name (e.g. `Europe/London`, `America/New_York`).
+- **Date / time style** — short / medium / long / full.
+- **Language** — i18next code (`en` bundled). To add a language, drop a JSON
+  resource alongside `src/renderer/i18n/en.json`, register it in
+  `src/renderer/i18n/index.ts`, and set the language in Settings.
+- **Tax rates** — add/edit/delete named rates, set each as inclusive or
+  exclusive, tag a region, and mark one default. Assign a rate per item in
+  Inventory.
+- **Receipt** — header text and a multi-line footer (put your VAT number or
+  legal text here) plus printer width.
+
+### Example: switch to a EUR / German configuration
+
+In Settings: currency `EUR`, locale `de-DE`, timezone `Europe/Berlin`, then add
+tax rates `19%` and `7%` (inclusive), mark `19%` default, and set the receipt
+footer to your local registration details.
+
+---
+
+## Running the tests
+
+The tax calculation engine is covered by unit tests (exclusive/inclusive modes,
+mixed rates, line and cart discounts, rounding reconciliation, edge cases).
+
+```bash
+npm test          # run once
+npm run test:watch
+```
+
+## Type-checking and building
+
+```bash
+npm run typecheck   # tsc for both the node side and the web side
+npm run build       # typecheck + electron-vite production build into out/
+```
+
+## Producing installers per platform
+
+`electron-builder` is configured in `electron-builder.yml`. Build on the target
+OS (cross-building is not configured):
+
+```bash
+# macOS  → release/Epos-<version>-<arch>.dmg
+npm run dist:mac
+
+# Windows → release/Epos-<version>-<arch>.exe   (NSIS installer)
+npm run dist:win
+
+# Current platform / all (where supported)
+npm run dist
+```
+
+The native `better-sqlite3` binary is kept unpacked from the asar archive
+(`asarUnpack`) so it loads correctly at runtime.
+
+---
+
+## What is NOT yet production-ready
+
+This is a solid, working foundation, but the following must be addressed before
+real-world deployment:
+
+- **Payment provider integration** — "card" and "split" payments only *record*
+  a tender amount; there is **no** integration with any payment terminal or
+  gateway (Stripe Terminal, Adyen, Worldpay, etc.). No card data is captured or
+  processed, and there is no **PCI-DSS** compliance.
+- **Code-signing & notarisation** — installers are **unsigned**. macOS builds
+  are not notarised (users will hit Gatekeeper) and Windows builds are not
+  signed (SmartScreen warnings). Signing identities/certificates are not
+  configured.
+- **Security audit** — PIN auth is low-entropy by nature and there is no
+  account lockout, rate limiting, audit logging, or session timeout. The local
+  SQLite database is **not encrypted at rest**. No penetration testing or
+  dependency CVE audit has been performed.
+- **Auto-update** — no update channel is configured (`electron-updater` is not
+  wired up).
+- **Backups & sync** — data is local-only; there is no backup, multi-terminal
+  sync, or cloud component.
+- **Hardware** — only network/file ESC/POS output is implemented; USB/serial
+  printers, cash drawers, customer-facing displays, and barcode-scanner device
+  integration (beyond keyboard-wedge input into the search box) are not
+  included. Printing has not been validated against physical hardware.
+- **Fiscal/legal compliance** — country-specific fiscalisation (e.g. Germany
+  KassenSichV/TSE, Italy RT, France NF525) and Making Tax Digital reporting are
+  not implemented.
+- **Multi-currency tendering** and promotions/multi-buy pricing (3-for-2,
+  mix-and-match) are not yet implemented.
+- **Refund limits** — refunds are validated against the original sale's
+  quantities but cumulative refunds across multiple transactions are not yet
+  tracked, so an item could in principle be over-refunded across separate
+  refund operations. Add cumulative tracking before production use.
+- **Suppliers & purchase orders** — stock can be received via adjustments, but
+  there is no supplier/PO management yet.
+- **Accessibility & broad device/locale QA** have not been done.
+
+## Tech / version notes
+
+Dependency versions are **pinned** in `package.json`. Electron is pinned to
+`41.7.1` specifically because `better-sqlite3` 12.10.0 publishes a prebuilt
+binary for that Electron ABI (145), allowing installation without a local
+compiler. If you bump Electron, ensure a matching `better-sqlite3` prebuild
+exists or have build tools available to compile from source.
+
+## License
+
+MIT
