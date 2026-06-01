@@ -1,4 +1,4 @@
-# Epos
+# 🛒 Epos — an open-source supermarket POS
 
 A cross-platform, **offline-first** Electronic Point of Sale (EPOS) desktop app.
 UK-first out of the box (GBP, VAT 20/5/0, `en-GB`, `Europe/London`) but every
@@ -7,6 +7,62 @@ is hard-coded.
 
 Built with **Electron + React + TypeScript + Vite**, with **SQLite**
 (`better-sqlite3`) for local data and **electron-builder** for installers.
+
+![Electron](https://img.shields.io/badge/Electron-41-47848F?logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-Vitest-6E9F18?logo=vitest&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+> ### 🎓 Free for students — learn by reading real code
+> This is a **complete, working desktop application** released under the MIT
+> licence for **computer-science students and anyone learning to build software**.
+> Clone it, run it, read it, break it, and extend it. It's deliberately written
+> to be a teaching example of how a real-world app is structured: typed
+> end-to-end, secure by default, tested, and honest about what is *not*
+> production-ready (see the bottom of this file).
+
+## Contents
+
+- [What you'll learn](#-what-youll-learn)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Quick start](#setup) · [Default logins](#default-logins-change-these)
+- [A guided tour of the code](#-a-guided-tour-of-the-code)
+- [Ideas to extend it (exercises)](#-ideas-to-extend-it-exercises)
+- [Region / localisation](#region--localisation-configuration)
+- [Tests](#running-the-tests) · [Build](#type-checking-and-building) · [Installers](#producing-installers-per-platform)
+- [Contributing](#-contributing)
+- [What is NOT production-ready](#what-is-not-yet-production-ready)
+- [License](#license)
+
+---
+
+## 🎯 What you'll learn
+
+Reading and running this project is a tour through skills used in professional
+software engineering:
+
+- **Desktop apps with web tech** — the Electron *main* (Node) / *preload* /
+  *renderer* (browser) process model, and how to bridge them **securely**.
+- **Type safety end-to-end** — one set of TypeScript types shared by the
+  database, the IPC layer, and the React UI, so a wrong shape won't compile.
+- **Working with a real database** — schema design, **versioned migrations**,
+  the repository pattern, and **parameterised SQL** (how to avoid SQL injection).
+- **Getting money right** — why you store currency as **integer minor units**,
+  and how a pure, **unit-tested** tax engine handles inclusive/exclusive VAT,
+  discounts, and rounding that always reconciles.
+- **App security basics** — context isolation, a strict Content-Security-Policy,
+  hashing secrets (PIN login with `scrypt`), and **server-side authorisation**
+  (role checks that can't be bypassed from the UI).
+- **Internationalisation** — `Intl` for currency/dates and `i18next` for strings,
+  driven entirely by user settings.
+- **Product thinking** — inventory, weighed goods, a cash-drawer/shift workflow,
+  refunds, reporting, and a dashboard — i.e. how features compose into a system.
+
+If you're taking a databases, software-engineering, HCI, or full-stack course,
+this repo touches most of it in one place.
 
 ---
 
@@ -67,6 +123,34 @@ bound parameters — there is no string-built SQL anywhere.
 Money is stored and computed as **integer minor units** (e.g. pence) to avoid
 floating-point rounding errors; display formatting happens only at the edge via
 `Intl`.
+
+---
+
+## 🧭 A guided tour of the code
+
+New here? Read the files in this order — it goes from "pure and simple" to
+"wired together", so each step builds on the last:
+
+1. **`src/shared/money.ts`** — why money is integer minor units, and safe rounding.
+2. **`src/shared/tax.ts`** — the **pure** tax engine (no I/O, no framework). The
+   heart of the app's correctness.
+3. **`tests/tax.test.ts`** — read the tests alongside #2 to see the rules as
+   examples. Run `npm test` and watch them pass.
+4. **`src/shared/types.ts`** — the single source of truth for domain types *and*
+   the `window.api` contract shared across processes.
+5. **`src/main/db/migrations/index.ts`** — the database schema as versioned,
+   forward-only migrations (`user_version` tracks where you are).
+6. **`src/main/db/repositories/`** — every query, all parameterised. Start with
+   `items.ts`, then `sales.ts` (transactions + the sale write path).
+7. **`src/main/services/`** — business logic: `sales.ts` (sell/refund), `cash.ts`
+   (shift reconciliation), `stock.ts` (ledger).
+8. **`src/main/ipc/handlers.ts`** + **`src/preload/index.ts`** — how the trusted
+   main process exposes a *narrow, validated* API to the UI, with role guards.
+9. **`src/renderer/`** — the React UI. `App.tsx` (shell + routing), `store/`
+   (contexts + cart reducer), then `pages/RegisterPage.tsx` (the busiest screen).
+
+A one-line mental model: **renderer (UI) → preload (typed bridge) → main
+(database + rules)**. The UI can *never* touch Node or SQLite directly.
 
 ---
 
@@ -209,6 +293,45 @@ real-world deployment:
   there is no supplier/PO management yet.
 - **Accessibility & broad device/locale QA** have not been done.
 
+## 💡 Ideas to extend it (exercises)
+
+Great ways to learn this codebase is to add to it. Roughly easy → hard:
+
+1. **Add a language** — copy `src/renderer/i18n/en.json`, translate the values,
+   register it in `src/renderer/i18n/index.ts`, set it in Settings. (Touches: i18n only.)
+2. **Gift receipt** — a "print without prices" option. (Touches: printing + a UI button.)
+3. **Receipt reprint** — reprint any past sale from sales history. (Touches: UI + existing IPC.)
+4. **Barcode label printing** — generate shelf-edge labels for items. (Touches: a new service + UI.)
+5. **Cumulative refund tracking** — stop an item being over-refunded across
+   multiple refunds (see the limitation noted below). (Touches: DB query + sales service.)
+6. **Multi-buy promotions** — "3 for 2" / mix-and-match pricing in the tax
+   engine. (Touches: `src/shared/tax.ts` + tests + UI — the deep end.)
+7. **Suppliers & purchase orders** — a new entity, repo, service, IPC, and screen
+   end-to-end. (Touches: everything — the full vertical slice.)
+
+Each follows the same pattern: **type → migration (if data) → repository →
+service → IPC channel → preload → UI**. Add a test when the logic is pure.
+
+## 🤝 Contributing
+
+Contributions and learning PRs are welcome.
+
+1. Fork the repo and create a branch: `git checkout -b my-feature`.
+2. `npm install`, then `npm run dev` to run it.
+3. Before committing, make sure it's green:
+   ```bash
+   npm run typecheck   # types must pass
+   npm test            # unit tests must pass
+   npm run build       # production build must succeed
+   ```
+4. Keep the conventions you see in the code: **parameterised SQL only**, money in
+   **integer minor units**, types shared via `src/shared`, and role checks in the
+   **main process** (never trust the UI alone).
+5. Open a pull request describing what you changed and why. Screenshots help for UI.
+
+New to open source? Issues labelled “good first issue” (and the exercises above)
+are a friendly place to start. Be kind in reviews — everyone is learning.
+
 ## Tech / version notes
 
 Dependency versions are **pinned** in `package.json`. Electron is pinned to
@@ -219,4 +342,9 @@ exists or have build tools available to compile from source.
 
 ## License
 
-MIT
+Released under the **MIT License** — see [`LICENSE`](LICENSE). In short: you can
+use, copy, modify, and distribute this freely (including for coursework and your
+own projects); just keep the copyright/licence notice. No warranty.
+
+Happy hacking — and if this helped you learn something, a ⭐ on the repo is
+appreciated.
