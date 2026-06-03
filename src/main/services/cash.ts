@@ -1,4 +1,5 @@
 import type { Repositories } from '../db/repositories'
+import { expectedCashMinor } from '@shared/calc'
 import type {
   CashSession,
   CashSessionSummary,
@@ -17,14 +18,20 @@ export function createCashService(repos: Repositories) {
   function summarise(session: CashSession): CashSessionSummary {
     const { salesMinor, refundsMinor } = repos.cashSessions.cashSales(session.id)
     const { inMinor, outMinor } = repos.cashSessions.movementTotals(session.id)
-    const expectedCashMinor = session.openingFloatMinor + salesMinor - refundsMinor + inMinor - outMinor
+    const expected = expectedCashMinor({
+      openingFloatMinor: session.openingFloatMinor,
+      cashSalesMinor: salesMinor,
+      cashRefundsMinor: refundsMinor,
+      cashInMinor: inMinor,
+      cashOutMinor: outMinor
+    })
     return {
       session,
       cashSalesMinor: salesMinor,
       cashRefundsMinor: refundsMinor,
       cashInMinor: inMinor,
       cashOutMinor: outMinor,
-      expectedCashMinor,
+      expectedCashMinor: expected,
       movements: repos.cashSessions.listMovements(session.id)
     }
   }

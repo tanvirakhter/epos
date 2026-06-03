@@ -14,6 +14,7 @@ Built with **Electron + React + TypeScript + Vite**, with **SQLite**
 ![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-Vitest-6E9F18?logo=vitest&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
+![CI](https://github.com/tanvirakhter/epos/actions/workflows/ci.yml/badge.svg)
 
 > ### 🎓 Free for students — learn by reading real code
 > This is a **complete, working desktop application** released under the MIT
@@ -103,6 +104,12 @@ this repo touches most of it in one place.
   rate) and **sales history** with date filters.
 - **Settings** — a single screen exposing all i18n / tax / currency / receipt /
   printer configuration, persisted in SQLite.
+- **Security & operations** — the SQLite database is **encrypted at rest**
+  (SQLCipher via `better-sqlite3-multiple-ciphers`; key held in the OS keychain
+  through Electron `safeStorage`), PIN login has **lockout/rate-limiting**,
+  configurable **auto-logout**, a **hash-chained audit log** of key actions,
+  **automatic rotating backups** + restore, **CSV export**, and central
+  file logging with a renderer error boundary.
 
 ## Architecture
 
@@ -158,15 +165,16 @@ A one-line mental model: **renderer (UI) → preload (typed bridge) → main
 
 - **Node.js 20+** (developed against Node 24).
 - macOS, Windows, or Linux.
-- `better-sqlite3` is a native module. On `npm install` it is automatically
-  rebuilt against Electron's ABI via `electron-builder install-app-deps`
-  (a `postinstall` hook). A prebuilt binary is downloaded when available, so a
-  C/C++ toolchain is usually **not** required.
+- `better-sqlite3-multiple-ciphers` (the encrypted SQLite driver) is a native
+  module. On `npm install` it is automatically rebuilt against Electron's ABI
+  via `electron-builder install-app-deps` (a `postinstall` hook). A prebuilt
+  binary is downloaded when available, so a C/C++ toolchain is usually **not**
+  required.
 
 ## Setup
 
 ```bash
-npm install      # installs deps and rebuilds better-sqlite3 for Electron
+npm install      # installs deps and rebuilds the native SQLite driver for Electron
 npm run dev      # launch the app in development (hot reload)
 ```
 
@@ -250,8 +258,24 @@ npm run dist:win
 npm run dist
 ```
 
-The native `better-sqlite3` binary is kept unpacked from the asar archive
-(`asarUnpack`) so it loads correctly at runtime.
+The native `better-sqlite3-multiple-ciphers` binary is kept unpacked from the
+asar archive (`asarUnpack`) so it loads correctly at runtime.
+
+## Continuous integration & release engineering
+
+- **CI** — `.github/workflows/ci.yml` runs **typecheck + tests + build** on every
+  push and PR to `main` (Ubuntu, native install scripts skipped since CI doesn't
+  run the Electron binary).
+- **Code-signing (when you have certificates):**
+  - *macOS* — set `notarize: true` in `electron-builder.yml`, have a "Developer
+    ID Application" identity in your keychain, and export
+    `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` before `npm run dist:mac`.
+  - *Windows* — export `CSC_LINK` (path/URL to your `.pfx`) and
+    `CSC_KEY_PASSWORD`; electron-builder signs automatically.
+- **Auto-update** — `electron-updater` reads the GitHub `publish` feed in
+  `electron-builder.yml`. Publish a release with
+  `npm run dist -- --publish always` (with a `GH_TOKEN`); installed apps then
+  update themselves. It's a safe no-op in dev/unsigned builds.
 
 ---
 
@@ -264,18 +288,21 @@ real-world deployment:
   a tender amount; there is **no** integration with any payment terminal or
   gateway (Stripe Terminal, Adyen, Worldpay, etc.). No card data is captured or
   processed, and there is no **PCI-DSS** compliance.
-- **Code-signing & notarisation** — installers are **unsigned**. macOS builds
-  are not notarised (users will hit Gatekeeper) and Windows builds are not
-  signed (SmartScreen warnings). Signing identities/certificates are not
-  configured.
-- **Security audit** — PIN auth is low-entropy by nature and there is no
-  account lockout, rate limiting, audit logging, or session timeout. The local
-  SQLite database is **not encrypted at rest**. No penetration testing or
-  dependency CVE audit has been performed.
-- **Auto-update** — no update channel is configured (`electron-updater` is not
-  wired up).
-- **Backups & sync** — data is local-only; there is no backup, multi-terminal
-  sync, or cloud component.
+- **Code-signing & notarisation** — the build *config* is in place
+  (`hardenedRuntime`, entitlements, `notarize` flag, GitHub publish feed), but
+  installers are still **unsigned** until you provide an Apple Developer ID +
+  notarisation credentials and a Windows code-signing certificate (see "Release
+  engineering" below). Until then macOS shows Gatekeeper and Windows SmartScreen
+  warnings.
+- **Security** — implemented: encryption at rest, PIN lockout/rate-limiting,
+  auto-logout, and a hash-chained audit log. Still outstanding: a formal
+  **penetration test** and dependency-CVE audit, and note that short numeric
+  PINs are inherently low-entropy (fine for till operators, not for protecting
+  highly sensitive data).
+- **Auto-update** — `electron-updater` is wired up and reads a GitHub release
+  feed, but it only activates once you publish signed releases to that feed.
+- **Multi-terminal sync** — data is local per terminal (with automatic
+  encrypted backups + restore); there is no cloud sync or central back-office.
 - **Hardware** — only network/file ESC/POS output is implemented; USB/serial
   printers, cash drawers, customer-facing displays, and barcode-scanner device
   integration (beyond keyboard-wedge input into the search box) are not
@@ -285,10 +312,6 @@ real-world deployment:
   not implemented.
 - **Multi-currency tendering** and promotions/multi-buy pricing (3-for-2,
   mix-and-match) are not yet implemented.
-- **Refund limits** — refunds are validated against the original sale's
-  quantities but cumulative refunds across multiple transactions are not yet
-  tracked, so an item could in principle be over-refunded across separate
-  refund operations. Add cumulative tracking before production use.
 - **Suppliers & purchase orders** — stock can be received via adjustments, but
   there is no supplier/PO management yet.
 - **Accessibility & broad device/locale QA** have not been done.
@@ -335,9 +358,9 @@ are a friendly place to start. Be kind in reviews — everyone is learning.
 ## Tech / version notes
 
 Dependency versions are **pinned** in `package.json`. Electron is pinned to
-`41.7.1` specifically because `better-sqlite3` 12.10.0 publishes a prebuilt
-binary for that Electron ABI (145), allowing installation without a local
-compiler. If you bump Electron, ensure a matching `better-sqlite3` prebuild
+`41.7.1` specifically because `better-sqlite3-multiple-ciphers` 12.10.0
+publishes a prebuilt binary for that Electron ABI (145), allowing installation
+without a local compiler. If you bump Electron, ensure a matching prebuild
 exists or have build tools available to compile from source.
 
 ## License

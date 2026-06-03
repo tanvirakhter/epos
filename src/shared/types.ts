@@ -31,6 +31,8 @@ export interface AppSettings {
   language: string
   /** UI colour theme. */
   theme: 'light' | 'dark'
+  /** Auto-logout after this many minutes of inactivity (0 disables). */
+  autoLogoutMinutes: number
   /** Default tax mode for newly created tax rates. */
   taxInclusiveDefault: boolean
   receiptHeader: string
@@ -281,6 +283,24 @@ export interface CreateRefundInput {
   userId: number
 }
 
+/* ---------- Backups ---------- */
+
+export interface BackupInfo {
+  file: string
+  path: string
+  at: number
+}
+
+/* ---------- Audit log ---------- */
+
+export interface AuditEntry {
+  id: number
+  at: number
+  userName: string | null
+  action: string
+  detail: string | null
+}
+
 /* ---------- Dashboard ---------- */
 
 export interface DashboardData {
@@ -385,6 +405,8 @@ export interface EposApi {
     get(id: number): Promise<ApiResult<Sale>>
     history(range: DateRange): Promise<ApiResult<SaleSummary[]>>
     refund(input: CreateRefundInput): Promise<ApiResult<Sale>>
+    /** Quantity already refunded per original sale-line id. */
+    refunded(saleId: number): Promise<ApiResult<Record<number, number>>>
   }
   stock: {
     adjust(input: StockAdjustmentInput): Promise<ApiResult<Item>>
@@ -406,6 +428,23 @@ export interface EposApi {
   reports: {
     zReport(range: DateRange): Promise<ApiResult<ZReport>>
     dashboard(range: DateRange): Promise<ApiResult<DashboardData>>
+  }
+  audit: {
+    list(limit?: number): Promise<ApiResult<AuditEntry[]>>
+  }
+  backup: {
+    list(): Promise<ApiResult<BackupInfo[]>>
+    now(): Promise<ApiResult<BackupInfo>>
+    /** Opens a file picker and restores the chosen backup; relaunches on success. */
+    chooseAndRestore(): Promise<ApiResult<boolean>>
+  }
+  data: {
+    /** Export to a user-chosen CSV file; resolves to the path, or null if cancelled. */
+    exportSalesCsv(range: DateRange): Promise<ApiResult<string | null>>
+    exportItemsCsv(): Promise<ApiResult<string | null>>
+  }
+  system: {
+    logError(message: string): Promise<ApiResult<true>>
   }
   printer: {
     printReceipt(saleId: number): Promise<ApiResult<true>>

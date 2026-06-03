@@ -9,6 +9,7 @@ import { createSalesRepo } from './sales'
 import { createStockMovementsRepo } from './stockMovements'
 import { createCashSessionsRepo } from './cashSessions'
 import { createParkedSalesRepo } from './parkedSales'
+import { createAuditRepo } from './audit'
 
 export function createRepositories(db: Db) {
   return {
@@ -21,7 +22,8 @@ export function createRepositories(db: Db) {
     sales: createSalesRepo(db),
     stockMovements: createStockMovementsRepo(db),
     cashSessions: createCashSessionsRepo(db),
-    parkedSales: createParkedSalesRepo(db)
+    parkedSales: createParkedSalesRepo(db),
+    audit: createAuditRepo(db)
   }
 }
 

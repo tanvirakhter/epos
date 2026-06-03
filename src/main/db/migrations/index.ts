@@ -284,5 +284,28 @@ export const migrations: Migration[] = [
         })
       }
     }
+  },
+  {
+    version: 7,
+    name: 'audit log + cumulative refund tracking',
+    up(db) {
+      // Append-only, hash-chained audit trail (tamper-evident).
+      db.exec(`
+        CREATE TABLE audit_log (
+          id        INTEGER PRIMARY KEY AUTOINCREMENT,
+          at        INTEGER NOT NULL,
+          user_id   INTEGER,
+          user_name TEXT,
+          action    TEXT    NOT NULL,
+          detail    TEXT,
+          prev_hash TEXT,
+          hash      TEXT    NOT NULL
+        );
+        CREATE INDEX idx_audit_at ON audit_log(at);
+      `)
+      // Link refund lines back to the original sale line they reverse, so total
+      // refunds per line can be capped across multiple refund transactions.
+      db.exec('ALTER TABLE sale_lines ADD COLUMN original_line_id INTEGER REFERENCES sale_lines(id)')
+    }
   }
 ]

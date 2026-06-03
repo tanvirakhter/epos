@@ -73,6 +73,24 @@ export default function App(): React.JSX.Element {
   const { user, logout } = useAuth()
   const [page, setPage] = useState<Page>('dashboard')
 
+  // Auto-logout after a configurable period of inactivity (security).
+  useEffect(() => {
+    const minutes = settings?.autoLogoutMinutes ?? 0
+    if (!user || minutes <= 0) return
+    let timer: ReturnType<typeof setTimeout>
+    const reset = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => logout(), minutes * 60_000)
+    }
+    const events = ['mousedown', 'keydown', 'mousemove', 'touchstart', 'wheel'] as const
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }))
+    reset()
+    return () => {
+      clearTimeout(timer)
+      events.forEach((e) => window.removeEventListener(e, reset))
+    }
+  }, [user, settings?.autoLogoutMinutes, logout])
+
   if (!settings) {
     return <div className="login-wrap"><div className="muted">{t('app.loading')}</div></div>
   }

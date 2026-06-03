@@ -9,7 +9,7 @@ import type {
   Sale
 } from '@shared/types'
 import { calculateTax, type TaxLineInput, type TaxRateSpec } from '@shared/tax'
-import { roundHalfUp } from '@shared/money'
+import { proratedRefund } from '@shared/calc'
 import { validateQuantity } from '@shared/validation'
 import type { PersistSaleLine } from '../db/repositories/sales'
 
@@ -126,6 +126,7 @@ export function createSalesService(db: Db, repos: Repositories) {
 
     const persistLines: PersistSaleLine[] = []
     const restock: { itemId: number; qty: number }[] = []
+    const alreadyRefunded = repos.sales.refundedQuantities(original.id)
     let subtotalNet = 0
     let taxTotal = 0
     let total = 0
@@ -133,11 +134,16 @@ export function createSalesService(db: Db, repos: Repositories) {
     for (const rl of input.lines) {
       const ol = original.lines.find((l) => l.id === rl.saleLineId)
       if (!ol) throw new Error('Refund line not found on the original sale')
-      if (rl.quantity <= 0 || rl.quantity > ol.quantity) throw new Error(`Invalid refund quantity for ${ol.name}`)
-      const factor = rl.quantity / ol.quantity
-      const net = -roundHalfUp(ol.netMinor * factor)
-      const tax = -roundHalfUp(ol.taxMinor * factor)
-      const gross = net + tax
+      const remaining = ol.quantity - (alreadyRefunded[ol.id] ?? 0)
+      if (rl.quantity <= 0 || rl.quantity > remaining) {
+        throw new Error(`Cannot refund ${rl.quantity} of ${ol.name}; only ${remaining} remain refundable`)
+      }
+      const { netMinor: net, taxMinor: tax, grossMinor: gross } = proratedRefund(
+        ol.netMinor,
+        ol.taxMinor,
+        ol.quantity,
+        rl.quantity
+      )
       subtotalNet += net
       taxTotal += tax
       total += gross
@@ -151,7 +157,8 @@ export function createSalesService(db: Db, repos: Repositories) {
         taxRateName: ol.taxRateName,
         netMinor: net,
         taxMinor: tax,
-        grossMinor: gross
+        grossMinor: gross,
+        originalLineId: ol.id
       })
       if (ol.itemId != null) restock.push({ itemId: ol.itemId, qty: rl.quantity })
     }

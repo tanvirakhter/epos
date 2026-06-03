@@ -4,6 +4,14 @@ import { pathToFileURL } from 'node:url'
 import { createAppContext, type AppContext } from './context'
 import { registerIpcHandlers } from './ipc/handlers'
 import { closeDatabase } from './db/connection'
+import { getOrCreateDbKey } from './security/keystore'
+import { initAutoUpdate } from './updater'
+import log from 'electron-log/main'
+
+// Central logging to a rotating file under userData/logs + console.
+log.initialize()
+log.errorHandler.startCatching({ showDialog: false })
+process.on('unhandledRejection', (reason) => log.error('[unhandledRejection]', reason))
 
 // The epos-img:// scheme must be registered as privileged before the app is
 // ready so the renderer can load product images under the strict CSP.
@@ -52,8 +60,17 @@ app.whenReady().then(() => {
   const imagesDir = join(userData, 'item-images')
   let ctx: AppContext
   try {
-    ctx = createAppContext(dbPath, imagesDir)
+    const key = getOrCreateDbKey(userData)
+    if (!key.osProtected) {
+      console.warn('[security] OS keychain unavailable — DB key stored with file permissions only')
+    }
+    ctx = createAppContext(dbPath, imagesDir, key.keyHex)
     registerIpcHandlers(ctx)
+    try {
+      ctx.backup.autoDaily()
+    } catch (e) {
+      log.warn('[backup] auto-daily failed', e)
+    }
   } catch (err) {
     console.error('[startup] failed to initialise application context:', err)
     app.quit()
@@ -71,6 +88,7 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  initAutoUpdate()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

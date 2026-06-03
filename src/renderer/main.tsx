@@ -6,18 +6,25 @@ import App from './App'
 import { SettingsProvider } from './store/SettingsContext'
 import { AuthProvider } from './store/AuthContext'
 import { UIProvider } from './store/UIContext'
+import { ErrorBoundary } from './components/ErrorBoundary'
+
+// Forward uncaught renderer errors to the central main-process log.
+window.addEventListener('error', (e) => void window.api.system.logError(`${e.message} @ ${e.filename}:${e.lineno}`))
+window.addEventListener('unhandledrejection', (e) => void window.api.system.logError(`unhandledrejection: ${String(e.reason)}`))
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element not found')
 
 createRoot(root).render(
   <StrictMode>
-    <UIProvider>
-      <SettingsProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </SettingsProvider>
-    </UIProvider>
+    <ErrorBoundary>
+      <UIProvider>
+        <SettingsProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </SettingsProvider>
+      </UIProvider>
+    </ErrorBoundary>
   </StrictMode>
 )

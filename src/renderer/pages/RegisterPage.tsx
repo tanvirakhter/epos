@@ -402,9 +402,12 @@ function RefundModal({ userId, onClose, onDone }: { userId: number; onClose: () 
   const { toast } = useUI()
   const [saleNo, setSaleNo] = useState('')
   const [sale, setSale] = useState<Sale | null>(null)
+  const [refunded, setRefunded] = useState<Record<number, number>>({})
   const [qtys, setQtys] = useState<Record<number, number>>({})
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [busy, setBusy] = useState(false)
+
+  const remainingFor = (lineId: number, sold: number): number => sold - (refunded[lineId] ?? 0)
 
   const load = async (): Promise<void> => {
     const id = Number(saleNo)
@@ -413,6 +416,7 @@ function RefundModal({ userId, onClose, onDone }: { userId: number; onClose: () 
       const s = await call(api.sales.get(id))
       if (s.type !== 'sale') return toast('error', 'Only sales can be refunded')
       setSale(s)
+      setRefunded(await call(api.sales.refunded(id)))
       setQtys(Object.fromEntries(s.lines.map((l) => [l.id, 0])))
     } catch (err) {
       toast('error', err instanceof Error ? err.message : String(err))
@@ -453,16 +457,19 @@ function RefundModal({ userId, onClose, onDone }: { userId: number; onClose: () 
           <table>
             <thead><tr><th>{t('inventory.name')}</th><th className="num">{t('register.sold')}</th><th className="num">{t('register.refundQty')}</th></tr></thead>
             <tbody>
-              {sale.lines.map((l) => (
-                <tr key={l.id}>
-                  <td>{l.name}</td>
-                  <td className="num">{Math.round(l.quantity * 1000) / 1000}</td>
-                  <td className="num" style={{ width: 120 }}>
-                    <input type="number" step="any" min={0} max={l.quantity} value={qtys[l.id] ?? 0}
-                      onChange={(e) => setQtys({ ...qtys, [l.id]: Math.min(l.quantity, Math.max(0, Number(e.target.value) || 0)) })} />
-                  </td>
-                </tr>
-              ))}
+              {sale.lines.map((l) => {
+                const remaining = remainingFor(l.id, l.quantity)
+                return (
+                  <tr key={l.id}>
+                    <td>{l.name}</td>
+                    <td className="num">{Math.round(l.quantity * 1000) / 1000}{remaining < l.quantity ? <span className="muted"> ({Math.round(remaining * 1000) / 1000} left)</span> : ''}</td>
+                    <td className="num" style={{ width: 120 }}>
+                      <input type="number" step="any" min={0} max={remaining} disabled={remaining <= 0} value={qtys[l.id] ?? 0}
+                        onChange={(e) => setQtys({ ...qtys, [l.id]: Math.min(remaining, Math.max(0, Number(e.target.value) || 0)) })} />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
 

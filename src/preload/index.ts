@@ -53,7 +53,8 @@ const api: EposApi = {
     create: (input) => ipcRenderer.invoke(CH.salesCreate, input),
     get: (id) => ipcRenderer.invoke(CH.salesGet, id),
     history: (range) => ipcRenderer.invoke(CH.salesHistory, range),
-    refund: (input) => ipcRenderer.invoke(CH.salesRefund, input)
+    refund: (input) => ipcRenderer.invoke(CH.salesRefund, input),
+    refunded: (saleId) => ipcRenderer.invoke(CH.salesRefunded, saleId)
   },
   stock: {
     adjust: (input) => ipcRenderer.invoke(CH.stockAdjust, input),
@@ -75,6 +76,21 @@ const api: EposApi = {
   reports: {
     zReport: (range) => ipcRenderer.invoke(CH.reportsZ, range),
     dashboard: (range) => ipcRenderer.invoke(CH.reportsDashboard, range)
+  },
+  audit: {
+    list: (limit) => ipcRenderer.invoke(CH.auditList, limit)
+  },
+  backup: {
+    list: () => ipcRenderer.invoke(CH.backupList),
+    now: () => ipcRenderer.invoke(CH.backupNow),
+    chooseAndRestore: () => ipcRenderer.invoke(CH.backupRestore)
+  },
+  data: {
+    exportSalesCsv: (range) => ipcRenderer.invoke(CH.dataExportSales, range),
+    exportItemsCsv: () => ipcRenderer.invoke(CH.dataExportItems)
+  },
+  system: {
+    logError: (message) => ipcRenderer.invoke(CH.systemLogError, message)
   },
   printer: {
     printReceipt: (saleId) => ipcRenderer.invoke(CH.printerReceipt, saleId),

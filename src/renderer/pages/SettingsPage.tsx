@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Pencil, Trash2, Save, Printer, Sun, Moon } from 'lucide-react'
+import { Plus, Pencil, Trash2, Save, Printer, Sun, Moon, ScrollText, DatabaseBackup, Download, Upload, FileSpreadsheet } from 'lucide-react'
 import { api, call } from '../lib/api'
-import { useSettings } from '../store/SettingsContext'
+import { useSettings, useReadySettings } from '../store/SettingsContext'
 import { useUI } from '../store/UIContext'
 import { Modal } from '../components/Modal'
-import type { AppSettings, TaxRate, TaxRateInput } from '@shared/types'
+import type { AppSettings, AuditEntry, TaxRate, TaxRateInput } from '@shared/types'
 
 export function SettingsPage(): React.JSX.Element {
   const { t } = useTranslation()
@@ -80,6 +80,10 @@ export function SettingsPage(): React.JSX.Element {
           <div className="seg">
             <button className={draft.theme === 'light' ? 'active' : ''} onClick={() => set('theme', 'light')}><Sun size={16} /> {t('settings.light')}</button>
             <button className={draft.theme === 'dark' ? 'active' : ''} onClick={() => set('theme', 'dark')}><Moon size={16} /> {t('settings.dark')}</button>
+          </div>
+          <div className="field" style={{ marginTop: '0.9rem' }}>
+            <label>{t('settings.autoLogout')}</label>
+            <input type="number" min={0} value={draft.autoLogoutMinutes} onChange={(e) => set('autoLogoutMinutes', Number(e.target.value))} />
           </div>
 
           <h3 style={{ marginTop: '1.4rem' }}>{t('settings.localisation')}</h3>
@@ -163,6 +167,9 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </div>
 
+      <DataCard />
+      <AuditCard />
+
       {editingRate && (
         <TaxRateModal
           rate={editingRate === 'new' ? null : editingRate}
@@ -175,6 +182,107 @@ export function SettingsPage(): React.JSX.Element {
           }}
         />
       )}
+    </div>
+  )
+}
+
+function DataCard(): React.JSX.Element {
+  const { t } = useTranslation()
+  const { format } = useReadySettings()
+  const { toast, confirm } = useUI()
+  const [backups, setBackups] = useState<{ file: string; at: number }[]>([])
+
+  const reload = (): void => {
+    void call(api.backup.list()).then(setBackups).catch(() => undefined)
+  }
+  useEffect(reload, [])
+
+  const backupNow = async (): Promise<void> => {
+    try {
+      await call(api.backup.now())
+      toast('success', t('data.backupDone'))
+      reload()
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+  const restore = async (): Promise<void> => {
+    if (!(await confirm({ title: t('data.confirmRestore'), message: t('data.restoreWarn'), danger: true, confirmLabel: t('data.restore') }))) return
+    try {
+      await call(api.backup.chooseAndRestore())
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+  const exportSales = async (): Promise<void> => {
+    const to = Date.now()
+    const from = to - 365 * 24 * 60 * 60 * 1000
+    try {
+      const path = await call(api.data.exportSalesCsv({ from, to }))
+      if (path) toast('success', `${t('data.exported')}: ${path}`)
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+  const exportItems = async (): Promise<void> => {
+    try {
+      const path = await call(api.data.exportItemsCsv())
+      if (path) toast('success', `${t('data.exported')}: ${path}`)
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <div className="card" style={{ marginTop: '1.25rem' }}>
+      <h3><DatabaseBackup size={18} style={{ verticalAlign: '-3px' }} /> {t('data.title')}</h3>
+      <p className="muted" style={{ marginTop: 0 }}>{t('data.hint')}</p>
+      <div className="toolbar">
+        <button className="primary" onClick={() => void backupNow()}><Download size={18} /> {t('data.backupNow')}</button>
+        <button onClick={() => void restore()}><Upload size={18} /> {t('data.restore')}</button>
+        <span className="spacer" />
+        <button onClick={() => void exportSales()}><FileSpreadsheet size={18} /> {t('data.exportSales')}</button>
+        <button onClick={() => void exportItems()}><FileSpreadsheet size={18} /> {t('data.exportItems')}</button>
+      </div>
+      {backups.length > 0 && (
+        <p className="muted" style={{ fontSize: '0.82rem' }}>
+          {t('data.lastBackup')}: {format.dateTime(backups[0]!.at)} · {backups.length} {t('data.kept')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function AuditCard(): React.JSX.Element {
+  const { t } = useTranslation()
+  const { format } = useReadySettings()
+  const { toast } = useUI()
+  const [entries, setEntries] = useState<AuditEntry[]>([])
+
+  useEffect(() => {
+    void call(api.audit.list(100))
+      .then(setEntries)
+      .catch((err) => toast('error', err instanceof Error ? err.message : String(err)))
+  }, [toast])
+
+  return (
+    <div className="card" style={{ marginTop: '1.25rem' }}>
+      <h3><ScrollText size={18} style={{ verticalAlign: '-3px' }} /> {t('settings.audit')}</h3>
+      <p className="muted" style={{ marginTop: 0 }}>{t('settings.auditHint')}</p>
+      <table>
+        <thead><tr><th>{t('reports.time')}</th><th>{t('settings.auditUser')}</th><th>{t('settings.auditAction')}</th><th>{t('settings.auditDetail')}</th></tr></thead>
+        <tbody>
+          {entries.map((e) => (
+            <tr key={e.id}>
+              <td className="muted">{format.dateTime(e.at)}</td>
+              <td>{e.userName ?? '—'}</td>
+              <td><span className="badge">{e.action}</span></td>
+              <td className="muted">{e.detail ?? ''}</td>
+            </tr>
+          ))}
+          {entries.length === 0 && <tr><td colSpan={4} className="empty-state">—</td></tr>}
+        </tbody>
+      </table>
     </div>
   )
 }

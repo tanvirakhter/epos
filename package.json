@@ -21,7 +21,9 @@
     "dist": "npm run build && electron-builder -mwl"
   },
   "dependencies": {
-    "better-sqlite3": "12.10.0",
+    "better-sqlite3-multiple-ciphers": "12.10.0",
+    "electron-log": "5.4.4",
+    "electron-updater": "6.8.3",
     "i18next": "26.3.0",
     "lucide-react": "1.17.0",
     "react": "19.2.6",

@@ -38,6 +38,7 @@ export const CH = {
   salesGet: 'sales:get',
   salesHistory: 'sales:history',
   salesRefund: 'sales:refund',
+  salesRefunded: 'sales:refunded',
 
   stockAdjust: 'stock:adjust',
   stockMovements: 'stock:movements',
@@ -55,6 +56,17 @@ export const CH = {
 
   reportsZ: 'reports:zReport',
   reportsDashboard: 'reports:dashboard',
+
+  auditList: 'audit:list',
+
+  backupList: 'backup:list',
+  backupNow: 'backup:now',
+  backupRestore: 'backup:chooseAndRestore',
+
+  dataExportSales: 'data:exportSalesCsv',
+  dataExportItems: 'data:exportItemsCsv',
+
+  systemLogError: 'system:logError',
 
   printerReceipt: 'printer:printReceipt',
   printerTest: 'printer:test'

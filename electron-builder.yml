@@ -10,20 +10,30 @@ files:
 # better-sqlite3 is a native module: keep it unpacked so the .node binary
 # loads correctly from inside the asar archive at runtime.
 asarUnpack:
-  - "**/node_modules/better-sqlite3/**"
+  - "**/node_modules/better-sqlite3-multiple-ciphers/**"
 npmRebuild: true
 mac:
   category: public.app-category.business
   target:
     - dmg
   artifactName: ${productName}-${version}-${arch}.${ext}
-  # Code-signing / notarisation intentionally not configured — see README.
+  # Hardened runtime + entitlements take effect only when a Developer ID
+  # identity is present; harmless for unsigned dev builds. Notarisation is off
+  # until you supply APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID and
+  # flip `notarize` to true (see README "Release engineering").
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  notarize: false
 win:
   target:
     - target: nsis
       arch:
         - x64
   artifactName: ${productName}-${version}-${arch}.${ext}
+  # Windows signing happens automatically when CSC_LINK + CSC_KEY_PASSWORD
+  # (a .pfx and its password) are provided as environment variables.
 nsis:
   oneClick: false
   perMachine: false
@@ -32,3 +42,9 @@ linux:
   target:
     - AppImage
   category: Office
+# Update feed for electron-updater. `npm run dist -- --publish always` (with a
+# GH_TOKEN) uploads releases here; installed apps then auto-update from it.
+publish:
+  provider: github
+  owner: tanvirakhter
+  repo: epos

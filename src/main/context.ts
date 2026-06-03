@@ -8,6 +8,8 @@ import { createPrintingService, type PrintingService } from './services/printing
 import { createImagesService, type ImagesService } from './services/images'
 import { createStockService, type StockService } from './services/stock'
 import { createCashService, type CashService } from './services/cash'
+import { createBackupService, type BackupService } from './services/backup'
+import { dirname, join } from 'node:path'
 import type { User } from '@shared/types'
 
 /**
@@ -29,6 +31,8 @@ export interface AppContext {
   images: ImagesService
   stock: StockService
   cash: CashService
+  backup: BackupService
+  dbPath: string
   session: Session
 }
 
@@ -36,8 +40,8 @@ export interface AppContext {
  * Opens the database, applies migrations (which also seed first-run data),
  * and wires the repositories and services together.
  */
-export function createAppContext(dbPath: string, imagesDir: string): AppContext {
-  const db = openDatabase(dbPath)
+export function createAppContext(dbPath: string, imagesDir: string, dbKeyHex: string): AppContext {
+  const db = openDatabase(dbPath, dbKeyHex)
   const migration = runMigrations(db)
   if (migration.applied.length > 0) {
     console.log(`[db] migrated ${migration.from} -> ${migration.to} (${migration.applied.join(', ')})`)
@@ -54,6 +58,8 @@ export function createAppContext(dbPath: string, imagesDir: string): AppContext 
     images: createImagesService(imagesDir),
     stock: createStockService(db, repos),
     cash: createCashService(repos),
+    backup: createBackupService(db, dbPath, join(dirname(dbPath), 'backups')),
+    dbPath,
     session: { user: null }
   }
 }

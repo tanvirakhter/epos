@@ -10,3 +10,6 @@ dist-types/
 data/
 *.sqlite
 *.sqlite-journal
+
+# Stray scratch folder (not part of the project)
+Untitled/

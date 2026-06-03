@@ -1,5 +1,10 @@
-import { ipcMain } from 'electron'
+import { ipcMain, app, dialog } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import log from 'electron-log/main'
 import type { AppContext } from '../context'
+import { closeDatabase } from '../db/connection'
+import { toCsv } from '@shared/csv'
 import { CH } from '@shared/ipc-channels'
 import type {
   ApiResult,
@@ -44,6 +49,18 @@ function handle<T>(channel: string, fn: (...args: unknown[]) => T | Promise<T>):
 /** Maximum report window a cashier may query: a single day (with slack). */
 const CASHIER_RANGE_MAX_MS = 26 * 60 * 60 * 1000
 
+/** Prompt for a save location and write CSV; returns the path or null if cancelled. */
+async function saveCsv(csv: string, defaultName: string): Promise<string | null> {
+  const res = await dialog.showSaveDialog({
+    title: 'Export CSV',
+    defaultPath: join(app.getPath('documents'), defaultName),
+    filters: [{ name: 'CSV', extensions: ['csv'] }]
+  })
+  if (res.canceled || !res.filePath) return null
+  await writeFile(res.filePath, csv, 'utf8')
+  return res.filePath
+}
+
 export function registerIpcHandlers(ctx: AppContext): void {
   const { repos } = ctx
 
@@ -56,6 +73,16 @@ export function registerIpcHandlers(ctx: AppContext): void {
   /** Throw unless someone is logged in. */
   function requireUser(): void {
     if (!ctx.session.user) throw new Error('You must be signed in')
+  }
+
+  /** Append a tamper-evident audit entry attributed to the current user. */
+  function audit(action: string, detail?: string): void {
+    repos.audit.record({
+      userId: ctx.session.user?.id ?? null,
+      userName: ctx.session.user?.name ?? null,
+      action,
+      detail: detail ?? null
+    })
   }
 
   /**
@@ -75,7 +102,9 @@ export function registerIpcHandlers(ctx: AppContext): void {
   handle(CH.settingsGet, () => repos.settings.get())
   handle(CH.settingsUpdate, (patch) => {
     requireAdmin()
-    return repos.settings.update(patch as Partial<AppSettings>)
+    const result = repos.settings.update(patch as Partial<AppSettings>)
+    audit('settings.update', Object.keys(patch as object).join(', '))
+    return result
   })
 
   // --- Tax rates (admin only for changes) ---
@@ -159,7 +188,9 @@ export function registerIpcHandlers(ctx: AppContext): void {
     const u = input as UserInput
     const pin = validatePin(u.pin)
     if (!pin.ok) throw new Error(pin.error)
-    return repos.users.create({ name: u.name, role: u.role, active: u.active, pinHash: hashPin(u.pin) })
+    const created = repos.users.create({ name: u.name, role: u.role, active: u.active, pinHash: hashPin(u.pin) })
+    audit('user.create', `${created.name} (${created.role})`)
+    return created
   })
   handle(CH.usersUpdate, (id, input) => {
     requireAdmin()
@@ -170,11 +201,14 @@ export function registerIpcHandlers(ctx: AppContext): void {
       if (!pin.ok) throw new Error(pin.error)
       pinHash = hashPin(u.pin)
     }
-    return repos.users.update(id as number, { name: u.name, role: u.role, active: u.active, pinHash })
+    const updated = repos.users.update(id as number, { name: u.name, role: u.role, active: u.active, pinHash })
+    audit('user.update', `${updated.name}${pinHash ? ' (PIN changed)' : ''}`)
+    return updated
   })
   handle(CH.usersRemove, (id) => {
     requireAdmin()
     repos.users.remove(id as number)
+    audit('user.remove', `#${id}`)
     return true as const
   })
 
@@ -184,9 +218,11 @@ export function registerIpcHandlers(ctx: AppContext): void {
     if (!v.ok) throw new Error(v.error)
     const user = ctx.auth.login(pin as string)
     ctx.session.user = user
+    audit('auth.login', user.role)
     return user
   })
   handle(CH.authLogout, () => {
+    audit('auth.logout')
     ctx.session.user = null
     return true as const
   })
@@ -195,25 +231,35 @@ export function registerIpcHandlers(ctx: AppContext): void {
   handle(CH.salesQuote, (lines, cartDiscount) =>
     ctx.sales.quote(lines as CartLineInput[], cartDiscount as Discount | undefined)
   )
-  handle(CH.salesCreate, (input) => ctx.sales.create(input as CreateSaleInput))
+  handle(CH.salesCreate, (input) => {
+    const sale = ctx.sales.create(input as CreateSaleInput)
+    audit('sale.create', `#${sale.id} total=${sale.totalMinor}`)
+    return sale
+  })
   handle(CH.salesGet, (id) => {
     const sale = repos.sales.getById(id as number)
     if (!sale) throw new Error('Sale not found')
     return sale
   })
+  handle(CH.salesRefunded, (id) => repos.sales.refundedQuantities(id as number))
   handle(CH.salesHistory, (range) => {
     guardReportRange(range as DateRange)
     return repos.sales.history(range as DateRange)
   })
   handle(CH.salesRefund, (input) => {
     requireUser()
-    return ctx.sales.refund(input as CreateRefundInput)
+    const sale = ctx.sales.refund(input as CreateRefundInput)
+    audit('sale.refund', `#${sale.id} of #${sale.originalSaleId} total=${sale.totalMinor}`)
+    return sale
   })
 
   // --- Stock control (changes & ledger are admin only; low-stock is read) ---
   handle(CH.stockAdjust, (input) => {
     requireAdmin()
-    return ctx.stock.adjust(input as StockAdjustmentInput, ctx.session.user!.id)
+    const i = input as StockAdjustmentInput
+    const item = ctx.stock.adjust(i, ctx.session.user!.id)
+    audit('stock.adjust', `${item.name} ${i.delta > 0 ? '+' : ''}${i.delta} (${i.reason})`)
+    return item
   })
   handle(CH.stockMovements, (itemId) => {
     requireAdmin()
@@ -225,15 +271,22 @@ export function registerIpcHandlers(ctx: AppContext): void {
   handle(CH.cashCurrent, () => ctx.cash.current())
   handle(CH.cashOpen, (input) => {
     requireUser()
-    return ctx.cash.open(input as OpenSessionInput)
+    const s = ctx.cash.open(input as OpenSessionInput)
+    audit('cash.open', `float=${s.session.openingFloatMinor}`)
+    return s
   })
   handle(CH.cashMovement, (input) => {
     requireUser()
-    return ctx.cash.movement(input as CashMovementInput)
+    const i = input as CashMovementInput
+    const s = ctx.cash.movement(i)
+    audit('cash.movement', `${i.type} ${i.amountMinor} (${i.reason})`)
+    return s
   })
   handle(CH.cashClose, (input) => {
     requireUser()
-    return ctx.cash.close(input as CloseSessionInput)
+    const s = ctx.cash.close(input as CloseSessionInput)
+    audit('cash.close', `#${s.id} variance=${s.varianceMinor}`)
+    return s
   })
   handle(CH.cashHistory, (range) => {
     requireAdmin()
@@ -259,6 +312,70 @@ export function registerIpcHandlers(ctx: AppContext): void {
   handle(CH.reportsDashboard, (range) => {
     guardReportRange(range as DateRange)
     return ctx.reports.dashboard(range as DateRange)
+  })
+
+  // --- Audit log (admin only) ---
+  handle(CH.auditList, (limit) => {
+    requireAdmin()
+    return repos.audit.list((limit as number | undefined) ?? 100)
+  })
+
+  // --- Backups (admin only) ---
+  handle(CH.backupList, () => {
+    requireAdmin()
+    return ctx.backup.list()
+  })
+  handle(CH.backupNow, () => {
+    requireAdmin()
+    const info = ctx.backup.backupNow()
+    audit('backup.create', info.file)
+    return info
+  })
+  handle(CH.backupRestore, async () => {
+    requireAdmin()
+    const res = await dialog.showOpenDialog({
+      title: 'Restore database from backup',
+      properties: ['openFile'],
+      filters: [{ name: 'Epos backup', extensions: ['sqlite'] }]
+    })
+    if (res.canceled || !res.filePaths[0]) return false
+    audit('backup.restore', res.filePaths[0])
+    ctx.backup.restore(res.filePaths[0])
+    closeDatabase()
+    app.relaunch()
+    app.exit(0)
+    return true
+  })
+
+  // --- Data export (admin only) ---
+  handle(CH.dataExportSales, async (range) => {
+    requireAdmin()
+    const sales = repos.sales.history(range as DateRange)
+    const csv = toCsv(
+      ['Receipt', 'Type', 'DateTimeISO', 'Cashier', 'Items', 'TotalMinor'],
+      sales.map((s) => [s.id, s.type, new Date(s.createdAt).toISOString(), s.userName, s.itemCount, s.totalMinor])
+    )
+    return saveCsv(csv, 'epos-sales.csv')
+  })
+  handle(CH.dataExportItems, async () => {
+    requireAdmin()
+    const items = repos.items.list()
+    const cats = new Map(repos.categories.list().map((c) => [c.id, c.name]))
+    const rates = new Map(repos.taxRates.list().map((r) => [r.id, r.name]))
+    const csv = toCsv(
+      ['SKU', 'Name', 'Barcode', 'Category', 'Unit', 'PriceMinor', 'CostMinor', 'Stock', 'LowStock', 'TaxRate', 'Active'],
+      items.map((i) => [
+        i.sku, i.name, i.barcode ?? '', i.categoryId != null ? cats.get(i.categoryId) ?? '' : '',
+        i.unit, i.priceMinor, i.costMinor, i.stock, i.lowStock, rates.get(i.taxRateId) ?? '', i.active ? 'yes' : 'no'
+      ])
+    )
+    return saveCsv(csv, 'epos-items.csv')
+  })
+
+  // --- System: forward renderer errors to the central log ---
+  handle(CH.systemLogError, (message) => {
+    log.error('[renderer]', message)
+    return true as const
   })
 
   // --- Printer ---

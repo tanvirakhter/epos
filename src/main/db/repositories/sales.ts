@@ -21,6 +21,8 @@ export interface PersistSaleLine {
   netMinor: number
   taxMinor: number
   grossMinor: number
+  /** For refund lines: the original sale line being reversed. */
+  originalLineId?: number | null
 }
 
 export interface PersistSale {
@@ -65,9 +67,9 @@ export function createSalesRepo(db: Db) {
   `)
   const insertLine = db.prepare(`
     INSERT INTO sale_lines (sale_id, item_id, name, quantity, unit_price_minor, line_discount_minor,
-      tax_rate_id, tax_rate_name, net_minor, tax_minor, gross_minor)
+      tax_rate_id, tax_rate_name, net_minor, tax_minor, gross_minor, original_line_id)
     VALUES (@saleId, @itemId, @name, @quantity, @unitPriceMinor, @lineDiscountMinor,
-      @taxRateId, @taxRateName, @netMinor, @taxMinor, @grossMinor)
+      @taxRateId, @taxRateName, @netMinor, @taxMinor, @grossMinor, @originalLineId)
   `)
   const insertPayment = db.prepare(
     'INSERT INTO sale_payments (sale_id, method, amount_minor) VALUES (@saleId, @method, @amountMinor)'
@@ -148,11 +150,27 @@ export function createSalesRepo(db: Db) {
           changeMinor: sale.changeMinor
         })
         const saleId = info.lastInsertRowid as number
-        for (const l of sale.lines) insertLine.run({ saleId, ...l })
+        for (const l of sale.lines) insertLine.run({ saleId, ...l, originalLineId: l.originalLineId ?? null })
         for (const p of sale.payments) insertPayment.run({ saleId, method: p.method, amountMinor: p.amountMinor })
         return saleId
       })
       return tx()
+    },
+
+    /** Map of original sale-line id -> quantity already refunded (positive). */
+    refundedQuantities(originalSaleId: number): Record<number, number> {
+      const rows = db
+        .prepare(`
+          SELECT l.original_line_id AS lid, COALESCE(SUM(-l.quantity), 0) AS refunded
+          FROM sale_lines l
+          JOIN sales s ON s.id = l.sale_id
+          WHERE s.type = 'refund' AND s.original_sale_id = ? AND l.original_line_id IS NOT NULL
+          GROUP BY l.original_line_id
+        `)
+        .all(originalSaleId) as { lid: number; refunded: number }[]
+      const map: Record<number, number> = {}
+      for (const r of rows) map[r.lid] = r.refunded
+      return map
     },
 
     history(range: DateRange): SaleSummary[] {
