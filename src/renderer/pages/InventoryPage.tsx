@@ -18,6 +18,16 @@ function margin(item: Item): number | null {
   return Math.round(((item.priceMinor - item.costMinor) / item.priceMinor) * 100)
 }
 
+/** Suggest the next sequential SKU (mirrors the server-side generator). */
+function suggestSku(items: Item[]): string {
+  let max = 0
+  for (const it of items) {
+    const m = /^SKU-(\d+)$/.exec(it.sku)
+    if (m) max = Math.max(max, Number(m[1]))
+  }
+  return `SKU-${String(max + 1).padStart(4, '0')}`
+}
+
 export function InventoryPage(): React.JSX.Element {
   const { t } = useTranslation()
   const { format } = useReadySettings()
@@ -128,6 +138,7 @@ export function InventoryPage(): React.JSX.Element {
       {editing && (
         <ItemModal
           item={editing === 'new' ? null : editing}
+          suggestedSku={suggestSku(items)}
           categories={categories}
           taxRates={taxRates}
           onClose={() => setEditing(null)}
@@ -227,12 +238,14 @@ function MovementsModal({ item, onClose }: { item: Item; onClose: () => void }):
 
 function ItemModal({
   item,
+  suggestedSku,
   categories,
   taxRates,
   onClose,
   onSaved
 }: {
   item: Item | null
+  suggestedSku: string
   categories: Category[]
   taxRates: TaxRate[]
   onClose: () => void
@@ -242,7 +255,7 @@ function ItemModal({
   const { format } = useReadySettings()
   const { toast } = useUI()
   const defaultRate = taxRates.find((r) => r.isDefault) ?? taxRates[0]
-  const [sku, setSku] = useState(item?.sku ?? '')
+  const [sku, setSku] = useState(item?.sku ?? suggestedSku)
   const [name, setName] = useState(item?.name ?? '')
   const [barcode, setBarcode] = useState(item?.barcode ?? '')
   const [categoryId, setCategoryId] = useState<number | null>(item?.categoryId ?? null)
@@ -273,7 +286,7 @@ function ItemModal({
   const save = async (): Promise<void> => {
     const parsedPrice = parseMoneyMajor(price)
     if (!parsedPrice.ok) return toast('error', parsedPrice.error ?? 'Invalid price')
-    if (!sku.trim() || !name.trim()) return toast('error', 'SKU and name are required')
+    if (!name.trim()) return toast('error', 'Name is required')
     if (!taxRateId) return toast('error', 'A tax rate is required')
     const parsedCost = cost.trim() === '' ? { ok: true as const, value: 0 } : parseMoneyMajor(cost)
     if (!parsedCost.ok) return toast('error', parsedCost.error ?? 'Invalid cost')

@@ -50,6 +50,17 @@ export function createItemsRepo(db: Db) {
     return row ? toItem(row) : null
   }
 
+  /** Next sequential auto SKU, e.g. "SKU-0006", based on existing SKU-#### codes. */
+  function nextSku(): string {
+    const rows = db.prepare("SELECT sku FROM items WHERE sku LIKE 'SKU-%'").all() as { sku: string }[]
+    let max = 0
+    for (const r of rows) {
+      const m = /^SKU-(\d+)$/.exec(r.sku)
+      if (m) max = Math.max(max, Number(m[1]))
+    }
+    return `SKU-${String(max + 1).padStart(4, '0')}`
+  }
+
   return {
     list(): Item[] {
       return (selectAll.all() as ItemRow[]).map(toItem)
@@ -59,12 +70,13 @@ export function createItemsRepo(db: Db) {
       const row = selectByBarcode.get(barcode) as ItemRow | undefined
       return row ? toItem(row) : null
     },
+    nextSku,
     lowStock(): Item[] {
       return (selectLowStock.all() as ItemRow[]).map(toItem)
     },
     create(input: ItemInput): Item {
       const info = insert.run({
-        sku: input.sku,
+        sku: input.sku?.trim() ? input.sku.trim() : nextSku(),
         name: input.name,
         barcode: input.barcode ?? null,
         categoryId: input.categoryId ?? null,
