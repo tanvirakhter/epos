@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Pencil, Trash2, Save, Printer, Sun, Moon, ScrollText, DatabaseBackup, Download, Upload, FileSpreadsheet } from 'lucide-react'
+import { Plus, Pencil, Trash2, Save, Printer, Sun, Moon, ScrollText, DatabaseBackup, Download, Upload, FileSpreadsheet, KeyRound, RefreshCw } from 'lucide-react'
 import { api, call } from '../lib/api'
 import { useSettings, useReadySettings } from '../store/SettingsContext'
 import { useUI } from '../store/UIContext'
+import { useLicense } from '../store/LicenseContext'
 import { Modal } from '../components/Modal'
 import type { AppSettings, AuditEntry, TaxRate, TaxRateInput } from '@shared/types'
 
@@ -167,6 +168,7 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </div>
 
+      <LicenseCard />
       <DataCard />
       <AuditCard />
 
@@ -181,6 +183,48 @@ export function SettingsPage(): React.JSX.Element {
             await reloadRates()
           }}
         />
+      )}
+    </div>
+  )
+}
+
+function LicenseCard(): React.JSX.Element {
+  const { t } = useTranslation()
+  const { format } = useReadySettings()
+  const { info, refresh } = useLicense()
+  const { toast } = useUI()
+  const [busy, setBusy] = useState(false)
+
+  const doRefresh = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await refresh()
+      toast('success', t('app.saved'))
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="card" style={{ marginTop: '1.25rem' }}>
+      <h3><KeyRound size={18} style={{ verticalAlign: '-3px' }} /> {t('license.status')}</h3>
+      {!info?.enabled ? (
+        <p className="muted" style={{ marginTop: 0 }}>{t('license.disabled')}</p>
+      ) : (
+        <>
+          <table>
+            <tbody>
+              <tr><td>{t('license.state')}</td><td className="num"><span className={`badge ${info.allowed ? 'ok' : 'off'}`}>{info.state}</span></td></tr>
+              {info.plan && <tr><td>{t('license.plan')}</td><td className="num">{info.plan}</td></tr>}
+              {info.daysLeft != null && <tr><td>{t('reports.thisMonth')}</td><td className="num">{info.daysLeft}d</td></tr>}
+              {info.lastValidatedAt && <tr><td>{t('license.lastChecked')}</td><td className="num muted">{format.dateTime(info.lastValidatedAt)}</td></tr>}
+              <tr><td>{t('license.deviceId')}</td><td className="num muted" style={{ fontSize: '0.78rem', wordBreak: 'break-all' }}>{info.deviceId}</td></tr>
+            </tbody>
+          </table>
+          <button style={{ marginTop: '0.8rem' }} onClick={() => void doRefresh()} disabled={busy}><RefreshCw size={18} /> {t('license.refresh')}</button>
+        </>
       )}
     </div>
   )

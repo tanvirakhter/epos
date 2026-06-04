@@ -6,6 +6,7 @@ import App from './App'
 import { SettingsProvider } from './store/SettingsContext'
 import { AuthProvider } from './store/AuthContext'
 import { UIProvider } from './store/UIContext'
+import { LicenseProvider } from './store/LicenseContext'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 // Forward uncaught renderer errors to the central main-process log.
@@ -20,9 +21,11 @@ createRoot(root).render(
     <ErrorBoundary>
       <UIProvider>
         <SettingsProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <LicenseProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </LicenseProvider>
         </SettingsProvider>
       </UIProvider>
     </ErrorBoundary>

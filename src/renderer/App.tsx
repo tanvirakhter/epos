@@ -16,7 +16,9 @@ import {
 } from 'lucide-react'
 import { useAuth } from './store/AuthContext'
 import { useSettings } from './store/SettingsContext'
+import { useLicense } from './store/LicenseContext'
 import { LoginPage } from './pages/LoginPage'
+import { LicenseGate } from './pages/LicenseGate'
 import { DashboardPage } from './pages/DashboardPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { InventoryPage } from './pages/InventoryPage'
@@ -71,6 +73,7 @@ export default function App(): React.JSX.Element {
   const { t } = useTranslation()
   const { settings, toggleTheme } = useSettings()
   const { user, logout } = useAuth()
+  const { info: license, loading: licenseLoading } = useLicense()
   const [page, setPage] = useState<Page>('dashboard')
 
   // Auto-logout after a configurable period of inactivity (security).
@@ -91,9 +94,11 @@ export default function App(): React.JSX.Element {
     }
   }, [user, settings?.autoLogoutMinutes, logout])
 
-  if (!settings) {
+  if (!settings || licenseLoading) {
     return <div className="login-wrap"><div className="muted">{t('app.loading')}</div></div>
   }
+  // Licence gate sits in front of everything (independent of user login).
+  if (license && license.enabled && !license.allowed) return <LicenseGate />
   if (!user) return <LoginPage />
 
   const pages: Page[] = ['dashboard', 'register', 'inventory', 'customers', 'reports', 'cash', 'users', 'settings']
@@ -132,6 +137,9 @@ export default function App(): React.JSX.Element {
         <header className="topbar">
           <h1>{t(`nav.${current}`)}</h1>
           <span className="spacer" />
+          {license?.state === 'trial' && license.daysLeft != null && (
+            <span className="badge accent">{t('license.trialBadge', { days: license.daysLeft })}</span>
+          )}
           <Clock settings={settings} />
           <button
             className="icon-btn"

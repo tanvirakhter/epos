@@ -378,6 +378,11 @@ export function registerIpcHandlers(ctx: AppContext): void {
     return true as const
   })
 
+  // --- Licensing (no auth required; gates the whole app) ---
+  handle(CH.licenseStatus, () => ctx.license.info())
+  handle(CH.licenseActivate, (key) => ctx.license.activate(key as string))
+  handle(CH.licenseRefresh, () => ctx.license.refresh())
+
   // --- Printer ---
   handle(CH.printerReceipt, async (saleId) => {
     await ctx.printing.printReceipt(saleId as number)

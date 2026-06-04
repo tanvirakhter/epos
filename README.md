@@ -261,6 +261,33 @@ npm run dist
 The native `better-sqlite3-multiple-ciphers` binary is kept unpacked from the
 asar archive (`asarUnpack`) so it loads correctly at runtime.
 
+## Licensing & subscriptions (optional)
+
+The app ships with an **optional** licensing layer for selling it as a
+subscription product. It is **off by default** (the open-source build runs
+unrestricted) and enabled only in commercial builds.
+
+- **Model** — online activation with an **offline grace window**. Each install
+  has a device ID; it activates against your licence server, which returns an
+  **Ed25519-signed token** the app verifies and caches. It keeps working offline
+  until the grace window lapses, then asks to reconnect.
+- **Free trials** — length is controlled by *your server* (`TRIAL_DAYS`), per
+  device, so you can change it without shipping an app update.
+- **Remote deactivation** — flip a device to `deactivated` on the server; the
+  next validation (or once its grace lapses) locks that till.
+- **Subscriptions** — Stripe webhook scaffold maps subscription status to the
+  licence (see `server/`).
+
+A complete, deployable **reference server** lives in [`server/`](server/) with
+its own README (keygen, activate/validate, admin deactivate, Stripe scaffold).
+Enable licensing in a build via env (dev) or a `resources/licensing.json`
+(packaged) — see `server/README.md`.
+
+> ⚠️ Because this repository is public, client-side licence checks can be
+> recompiled away. Real protection comes from distributing only **signed
+> binaries** to customers and keeping the licence server private; the in-app
+> layer is a control/contractual mechanism, not unbreakable DRM.
+
 ## Continuous integration & release engineering
 
 - **CI** — `.github/workflows/ci.yml` runs **typecheck + tests + build** on every

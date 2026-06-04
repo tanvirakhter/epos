@@ -92,6 +92,11 @@ const api: EposApi = {
   system: {
     logError: (message) => ipcRenderer.invoke(CH.systemLogError, message)
   },
+  license: {
+    status: () => ipcRenderer.invoke(CH.licenseStatus),
+    activate: (key) => ipcRenderer.invoke(CH.licenseActivate, key),
+    refresh: () => ipcRenderer.invoke(CH.licenseRefresh)
+  },
   printer: {
     printReceipt: (saleId) => ipcRenderer.invoke(CH.printerReceipt, saleId),
     test: () => ipcRenderer.invoke(CH.printerTest)

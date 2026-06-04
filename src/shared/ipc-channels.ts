@@ -68,6 +68,10 @@ export const CH = {
 
   systemLogError: 'system:logError',
 
+  licenseStatus: 'license:status',
+  licenseActivate: 'license:activate',
+  licenseRefresh: 'license:refresh',
+
   printerReceipt: 'printer:printReceipt',
   printerTest: 'printer:test'
 } as const

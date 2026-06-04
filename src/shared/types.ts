@@ -4,8 +4,22 @@
  * for the shape of `window.api` here.
  */
 import type { Discount, TaxCalcResult } from './tax'
+import type { LicenseState } from './license'
 
 export type { Discount, DiscountType, TaxCalcResult, TaxBreakdownRow } from './tax'
+export type { LicenseState } from './license'
+
+/** Licence status surfaced to the renderer gate / settings. */
+export interface LicenseInfo {
+  enabled: boolean
+  deviceId: string
+  allowed: boolean
+  state: LicenseState
+  plan: string | null
+  daysLeft: number | null
+  message: string
+  lastValidatedAt: number | null
+}
 
 export type UserRole = 'admin' | 'cashier'
 export type PaymentMethod = 'cash' | 'card'
@@ -445,6 +459,11 @@ export interface EposApi {
   }
   system: {
     logError(message: string): Promise<ApiResult<true>>
+  }
+  license: {
+    status(): Promise<ApiResult<LicenseInfo>>
+    activate(key: string): Promise<ApiResult<LicenseInfo>>
+    refresh(): Promise<ApiResult<LicenseInfo>>
   }
   printer: {
     printReceipt(saleId: number): Promise<ApiResult<true>>

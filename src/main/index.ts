@@ -6,6 +6,8 @@ import { registerIpcHandlers } from './ipc/handlers'
 import { closeDatabase } from './db/connection'
 import { getOrCreateDbKey } from './security/keystore'
 import { initAutoUpdate } from './updater'
+import { loadLicenseConfig } from './licensing/config'
+import { createLicenseService } from './licensing/service'
 import log from 'electron-log/main'
 
 // Central logging to a rotating file under userData/logs + console.
@@ -64,8 +66,10 @@ app.whenReady().then(() => {
     if (!key.osProtected) {
       console.warn('[security] OS keychain unavailable — DB key stored with file permissions only')
     }
-    ctx = createAppContext(dbPath, imagesDir, key.keyHex)
+    const license = createLicenseService(loadLicenseConfig(process.resourcesPath), userData)
+    ctx = createAppContext(dbPath, imagesDir, key.keyHex, license)
     registerIpcHandlers(ctx)
+    void license.refresh().catch(() => undefined) // best-effort online check at startup
     try {
       ctx.backup.autoDaily()
     } catch (e) {

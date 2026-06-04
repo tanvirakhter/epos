@@ -293,6 +293,21 @@
     "lastBackup": "Last backup",
     "kept": "kept"
   },
+  "license": {
+    "title": "Activation required",
+    "checking": "Checking your licence…",
+    "key": "Activation / licence key",
+    "activate": "Activate",
+    "retry": "Retry / check again",
+    "deviceId": "Device ID",
+    "trialBadge": "Trial: {{days}}d left",
+    "status": "Licence",
+    "state": "Status",
+    "plan": "Plan",
+    "refresh": "Refresh licence",
+    "lastChecked": "Last checked",
+    "disabled": "Licensing is disabled in this build."
+  },
   "errors": {
     "generic": "Something went wrong",
     "printFailed": "Printing failed"

@@ -9,6 +9,7 @@ import { createImagesService, type ImagesService } from './services/images'
 import { createStockService, type StockService } from './services/stock'
 import { createCashService, type CashService } from './services/cash'
 import { createBackupService, type BackupService } from './services/backup'
+import type { LicenseService } from './licensing/service'
 import { dirname, join } from 'node:path'
 import type { User } from '@shared/types'
 
@@ -32,6 +33,7 @@ export interface AppContext {
   stock: StockService
   cash: CashService
   backup: BackupService
+  license: LicenseService
   dbPath: string
   session: Session
 }
@@ -40,7 +42,7 @@ export interface AppContext {
  * Opens the database, applies migrations (which also seed first-run data),
  * and wires the repositories and services together.
  */
-export function createAppContext(dbPath: string, imagesDir: string, dbKeyHex: string): AppContext {
+export function createAppContext(dbPath: string, imagesDir: string, dbKeyHex: string, license: LicenseService): AppContext {
   const db = openDatabase(dbPath, dbKeyHex)
   const migration = runMigrations(db)
   if (migration.applied.length > 0) {
@@ -59,6 +61,7 @@ export function createAppContext(dbPath: string, imagesDir: string, dbKeyHex: st
     stock: createStockService(db, repos),
     cash: createCashService(repos),
     backup: createBackupService(db, dbPath, join(dirname(dbPath), 'backups')),
+    license,
     dbPath,
     session: { user: null }
   }
