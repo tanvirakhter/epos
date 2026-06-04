@@ -100,11 +100,19 @@ export function registerIpcHandlers(ctx: AppContext): void {
 
   // --- Settings ---
   handle(CH.settingsGet, () => repos.settings.get())
+  // Cosmetic, per-terminal preferences any signed-in user may change; all other
+  // settings require an administrator.
+  const COSMETIC_SETTINGS = ['theme']
   handle(CH.settingsUpdate, (patch) => {
-    requireAdmin()
-    const result = repos.settings.update(patch as Partial<AppSettings>)
-    audit('settings.update', Object.keys(patch as object).join(', '))
-    return result
+    const p = patch as Partial<AppSettings>
+    const keys = Object.keys(p)
+    const onlyCosmetic = keys.length > 0 && keys.every((k) => COSMETIC_SETTINGS.includes(k))
+    if (onlyCosmetic) requireUser()
+    else {
+      requireAdmin()
+      audit('settings.update', keys.join(', '))
+    }
+    return repos.settings.update(p)
   })
 
   // --- Tax rates (admin only for changes) ---

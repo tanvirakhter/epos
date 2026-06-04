@@ -39,9 +39,14 @@ export function SettingsProvider({ children }: { children: ReactNode }): React.J
   )
 
   const toggleTheme = useCallback(async () => {
-    const next = settings?.theme === 'dark' ? 'light' : 'dark'
+    const prev = settings?.theme ?? 'dark'
+    const next = prev === 'dark' ? 'light' : 'dark'
     applyTheme(next) // optimistic — instant feedback
-    await update({ theme: next })
+    try {
+      await update({ theme: next })
+    } catch {
+      applyTheme(prev) // revert on failure (e.g. not signed in)
+    }
   }, [settings?.theme, update])
 
   useEffect(() => {
