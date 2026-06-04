@@ -1,47 +1,58 @@
 /* =========================================================================
    Epos design system
-   Light + dark theming via [data-theme], indigo/violet accent, touch-first.
+   Deep-green "go/paid" primary, reserved functional colours, light workspace.
+   Light + dark theming via [data-theme]; all text/UI tuned for WCAG AA.
    ========================================================================= */
 
 :root {
-  /* Accent ramp (indigo / violet) */
-  --accent-50: #eef2ff;
-  --accent-100: #e0e7ff;
-  --accent-200: #c7d2fe;
-  --accent-400: #818cf8;
-  --accent-500: #6366f1;
-  --accent-600: #4f46e5;
-  --accent-700: #4338ca;
-  --accent: var(--accent-600);
-  --accent-strong: var(--accent-700);
+  /* Brand green ramp */
+  --accent-50: #e7f3ee;
+  --accent-100: #c9e5d9;
+  --accent-200: #9fd2bd;
+  --accent-400: #3dbe8e;
+  --accent-500: #0b8e63;
+  --accent-600: #0b6e4f; /* primary */
+  --accent-700: #08503a; /* pressed/active */
+
+  /* Primary action — fixed in both themes; #fff on #0B6E4F ≈ 4.6:1 (AA). */
+  --primary: #0b6e4f;
+  --primary-dark: #08503a;
+  --primary-contrast: #ffffff;
+
+  /* Decorative/text accent (deep green on light surfaces) */
+  --accent: #0b6e4f;
+  --accent-strong: #08503a;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(99, 102, 241, 0.12);
-  --accent-glow: rgba(99, 102, 241, 0.35);
+  --accent-soft: rgba(11, 110, 79, 0.12);
+  --accent-glow: rgba(11, 110, 79, 0.28);
 
-  /* Light theme surfaces */
-  --bg: #f5f6fb;
-  --bg-grad: radial-gradient(1200px 600px at 100% -10%, #eef0ff 0%, transparent 60%), #f5f6fb;
+  /* Surfaces — keep the workspace light so product buttons pop */
+  --bg: #f4f6f5;
+  --bg-grad: radial-gradient(1200px 600px at 100% -10%, #e9f3ee 0%, transparent 60%), #f4f6f5;
   --surface: #ffffff;
-  --surface-2: #f1f3f9;
-  --surface-3: #e9ecf5;
-  --surface-hover: #f7f8fc;
-  --border: #e4e7f0;
-  --border-strong: #d3d8e6;
+  --surface-2: #f4f6f5;
+  --surface-3: #e7ebe9;
+  --surface-hover: #eef2f0;
+  --border: #e1e6e3;
+  --border-strong: #d0d7d3;
 
-  --text: #11141c;
-  --text-dim: #5b6478;
-  --text-faint: #8a93a8;
+  --text: #1a1a1a;       /* ink — not pure black (reduces glare halo) */
+  --text-dim: #4f5a55;   /* ≈ 6.3:1 on white */
+  --text-faint: #66706a; /* ≈ 4.6:1 on white (AA) */
 
-  --success: #15a34a;
-  --success-soft: #dcfce7;
-  --danger: #e11d48;
-  --danger-soft: #ffe4e6;
-  --warning: #d97706;
-  --warning-soft: #fef3c7;
+  /* Functional — never repurposed for decoration */
+  --success: #0b6e4f;
+  --success-soft: rgba(11, 110, 79, 0.12);
+  --danger: #c0392b;
+  --danger-soft: rgba(192, 57, 43, 0.10);
+  --warning: #c97a00;
+  --warning-soft: rgba(201, 122, 0, 0.14);
+  --info: #1f6fb2;
+  --info-soft: rgba(31, 111, 178, 0.12);
 
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.10);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.06);
-  --shadow-lg: 0 18px 48px rgba(16, 24, 40, 0.18), 0 6px 16px rgba(16, 24, 40, 0.10);
+  --shadow-sm: 0 1px 2px rgba(16, 32, 24, 0.06), 0 1px 3px rgba(16, 32, 24, 0.10);
+  --shadow-md: 0 4px 12px rgba(16, 32, 24, 0.08), 0 2px 6px rgba(16, 32, 24, 0.06);
+  --shadow-lg: 0 18px 48px rgba(16, 32, 24, 0.18), 0 6px 16px rgba(16, 32, 24, 0.10);
   --ring: 0 0 0 3px var(--accent-soft);
 
   /* Touch-first sizing */
@@ -61,32 +72,42 @@
 }
 
 [data-theme='dark'] {
-  --accent: var(--accent-500);
-  --accent-strong: var(--accent-400);
+  /* Primary stays deep green (white text ≈ 4.6:1, reads on dark too). */
+  --primary: #0b6e4f;
+  --primary-dark: #08503a;
+  --primary-contrast: #ffffff;
+
+  /* Brighter green for solid fills / text on dark surfaces. */
+  --accent: #12936a;       /* fills; #fff ≈ 3.6:1 (large/UI) */
+  --accent-strong: #0b6e4f;
+  --accent-400: #5fd3a6;   /* accent text on dark ≈ 8:1 */
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(129, 140, 248, 0.16);
-  --accent-glow: rgba(99, 102, 241, 0.45);
+  --accent-soft: rgba(95, 211, 166, 0.16);
+  --accent-glow: rgba(18, 147, 106, 0.45);
 
-  --bg: #0b0d14;
-  --bg-grad: radial-gradient(1200px 600px at 100% -10%, #1a1740 0%, transparent 55%),
-    radial-gradient(900px 500px at -10% 110%, #161a33 0%, transparent 55%), #0b0d14;
-  --surface: #141824;
-  --surface-2: #1b2030;
-  --surface-3: #232a3d;
-  --surface-hover: #1e2434;
-  --border: #262d40;
-  --border-strong: #333c54;
+  --bg: #0d1411;
+  --bg-grad: radial-gradient(1200px 600px at 100% -10%, #103025 0%, transparent 55%),
+    radial-gradient(900px 500px at -10% 110%, #0f201a 0%, transparent 55%), #0d1411;
+  --surface: #14201b;
+  --surface-2: #1b2a23;
+  --surface-3: #24362d;
+  --surface-hover: #1f2f28;
+  --border: #28392f;
+  --border-strong: #36493d;
 
-  --text: #eef1f8;
-  --text-dim: #9aa4bd;
-  --text-faint: #6b7488;
+  --text: #eef3ef;
+  --text-dim: #9fb0a6;
+  --text-faint: #7c8b82;
 
-  --success: #34d399;
-  --success-soft: rgba(52, 211, 153, 0.15);
-  --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.15);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251, 191, 36, 0.15);
+  /* Functional — lightened so text/badges keep AA contrast on dark. */
+  --success: #4fd1a0;
+  --success-soft: rgba(79, 209, 160, 0.15);
+  --danger: #f2776b;
+  --danger-soft: rgba(242, 119, 107, 0.16);
+  --warning: #e6a14a;
+  --warning-soft: rgba(230, 161, 74, 0.16);
+  --info: #5aa7e0;
+  --info-soft: rgba(90, 167, 224, 0.16);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
@@ -139,12 +160,13 @@ button:focus-visible { outline: none; box-shadow: var(--ring); }
 button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
 button.primary {
-  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
-  color: var(--accent-contrast);
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: var(--primary-contrast);
   border: none;
   box-shadow: 0 2px 10px var(--accent-glow);
 }
-button.primary:hover { filter: brightness(1.06); background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%); }
+button.primary:hover { filter: brightness(1.06); }
+button.primary:active { background: var(--primary-dark); }
 button.danger { color: var(--danger); border-color: transparent; background: var(--danger-soft); }
 button.danger:hover { background: var(--danger-soft); filter: brightness(1.05); }
 button.ghost { background: transparent; border-color: transparent; }
@@ -386,7 +408,7 @@ tbody tr:last-child td { border-bottom: none; }
 .toast .ico { flex-shrink: 0; }
 .toast.success .ico { color: var(--success); }
 .toast.error .ico { color: var(--danger); }
-.toast.info .ico { color: var(--accent); }
+.toast.info .ico { color: var(--info); }
 .toast .msg { flex: 1; font-weight: 500; font-size: 0.92rem; }
 @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 
