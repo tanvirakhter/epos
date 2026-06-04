@@ -69,6 +69,13 @@ app.whenReady().then(() => {
     const license = createLicenseService(loadLicenseConfig(process.resourcesPath), userData)
     ctx = createAppContext(dbPath, imagesDir, key.keyHex, license)
     registerIpcHandlers(ctx)
+
+    // Break-glass: reactivate all admins when locked out.
+    //   EPOS_RECOVER_ADMIN=1 npm run dev
+    if (process.env.EPOS_RECOVER_ADMIN === '1') {
+      const n = ctx.repos.users.reactivateAdmins()
+      log.warn(`[recovery] reactivated ${n} administrator account(s)`)
+    }
     void license.refresh().catch(() => undefined) // best-effort online check at startup
     try {
       ctx.backup.autoDaily()

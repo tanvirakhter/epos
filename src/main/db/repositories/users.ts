@@ -63,6 +63,13 @@ export function createUsersRepo(db: Db) {
     },
     count(): number {
       return (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
+    },
+    activeAdminCount(): number {
+      return (db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").get() as { n: number }).n
+    },
+    /** Reactivate all admin accounts — break-glass recovery from a lockout. */
+    reactivateAdmins(): number {
+      return db.prepare("UPDATE users SET active = 1 WHERE role = 'admin'").run().changes
     }
   }
 }

@@ -203,6 +203,15 @@ export function registerIpcHandlers(ctx: AppContext): void {
   handle(CH.usersUpdate, (id, input) => {
     requireAdmin()
     const u = input as Partial<UserInput>
+    // Prevent locking everyone out: don't let the last active admin be
+    // deactivated or demoted.
+    const before = repos.users.getById(id as number)
+    if (before?.role === 'admin' && before.active) {
+      const stillActiveAdmin = (u.role ?? 'admin') === 'admin' && (u.active ?? true)
+      if (!stillActiveAdmin && repos.users.activeAdminCount() <= 1) {
+        throw new Error('Cannot deactivate or demote the last administrator')
+      }
+    }
     let pinHash: string | undefined
     if (u.pin !== undefined && u.pin !== '') {
       const pin = validatePin(u.pin)
@@ -215,6 +224,10 @@ export function registerIpcHandlers(ctx: AppContext): void {
   })
   handle(CH.usersRemove, (id) => {
     requireAdmin()
+    const before = repos.users.getById(id as number)
+    if (before?.role === 'admin' && before.active && repos.users.activeAdminCount() <= 1) {
+      throw new Error('Cannot remove the last administrator')
+    }
     repos.users.remove(id as number)
     audit('user.remove', `#${id}`)
     return true as const
